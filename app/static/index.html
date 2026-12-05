@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SplitBot — WhatsApp AI Expense Splitter</title>
+  <style>
+    :root {
+      --wa-dark: #075e54;
+      --wa-teal: #128c7e;
+      --wa-green: #25d366;
+      --wa-bg: #efeae2;
+      --wa-out: #d9fdd3;
+      --wa-in: #ffffff;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --slate-500: #64748b;
+      --slate-200: #e2e8f0;
+      --slate-50: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b141a;
+      color: var(--slate-900);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--wa-dark);
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+    header h1 { font-size: 1.05rem; margin: 0; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+    }
+    .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    select, button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 6px 10px;
+    }
+    select { background: #0f6e63; color: #fff; cursor: pointer; }
+    .btn-light {
+      background: #fff;
+      color: var(--wa-dark);
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-light:hover { background: #e6fffa; }
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      overflow: hidden;
+    }
+    @media (max-width: 960px) {
+      .main { grid-template-columns: 1fr; overflow-y: auto; }
+    }
+    /* Left: WhatsApp Simulator */
+    .chat-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--wa-bg);
+      border-right: 1px solid #cbd5e1;
+      overflow: hidden;
+    }
+    .chat-subbar {
+      background: #f0f2f5;
+      padding: 8px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid #d1d7db;
+      font-size: 0.82rem;
+      flex-wrap: wrap;
+    }
+    .chat-subbar select {
+      background: #fff;
+      color: var(--slate-900);
+      border: 1px solid #cbd5e1;
+    }
+    .tier-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.74rem;
+      cursor: pointer;
+      border: none;
+    }
+    .tier-premium { background: #fef3c7; color: #92400e; }
+    .tier-free { background: #e2e8f0; color: #334155; }
+    .messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      line-height: 1.42;
+      box-shadow: 0 1px 1px rgba(0,0,0,0.08);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user { align-self: flex-end; background: var(--wa-out); border-top-right-radius: 2px; }
+    .msg.bot { align-self: flex-start; background: var(--wa-in); border-top-left-radius: 2px; }
+    .msg .sender { font-size: 0.72rem; font-weight: 700; color: var(--wa-teal); margin-bottom: 3px; }
+    .msg .meta { font-size: 0.68rem; color: var(--slate-500); margin-top: 4px; text-align: right; }
+    .quick-chips {
+      padding: 6px 12px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .chip {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      color: var(--slate-700);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .chip:hover { background: #ecfdf5; border-color: var(--wa-teal); color: var(--wa-dark); }
+    .composer {
+      padding: 10px 12px;
+      background: #f0f2f5;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      border-top: 1px solid #d1d7db;
+    }
+    .composer input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 20px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .btn-send {
+      background: var(--wa-teal);
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 20px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-send:hover { background: var(--wa-dark); }
+    .btn-ocr {
+      background: #fff;
+      color: var(--slate-700);
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+    }
+
+    /* Right: Live Polars Ledger Dashboard */
+    .ledger-pane {
+      background: var(--slate-50);
+      padding: 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 0.74rem; color: var(--slate-500); text-transform: uppercase; letter-spacing: 0.03em; }
+    .stat-val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; color: var(--slate-900); }
+    .card h3 { margin: 0 0 10px 0; font-size: 0.92rem; color: var(--slate-700); display: flex; justify-content: space-between; align-items: center; }
+    .bal-item, .settle-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px dashed #e2e8f0;
+      font-size: 0.85rem;
+    }
+    .bal-item:last-child, .settle-item:last-child { border-bottom: none; }
+    .pos { color: #15803d; font-weight: 700; }
+    .neg { color: #b91c1c; font-weight: 700; }
+    .zero { color: var(--slate-500); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #e2e8f0; }
+    th { color: var(--slate-500); font-weight: 600; }
+    .pill-method {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      background: #f1f5f9;
+      color: var(--slate-700);
+      font-weight: 600;
+    }
+    .export-bar { display: flex; gap: 8px; }
+    .btn-export {
+      background: var(--wa-dark);
+      color: #fff;
+      border: none;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .receipt-box { border-left: 4px solid #f59e0b; background: #fffbeb; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>
+      <span>💬 SplitBot</span>
+      <span class="badge">WhatsApp AI Expense Splitter</span>
+    </h1>
+    <div class="controls">
+      <label style="font-size:0.8rem;">Group:</label>
+      <select id="groupSelect"></select>
+      <button class="btn-light" onclick="sendSampleReceipt('swiggy')">🧾 Sample Swiggy Bill</button>
+      <button class="btn-light" onclick="sendSampleReceipt('zomato')">🍕 Sample Zomato Bill</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- Left: WhatsApp Simulator -->
+    <section class="chat-pane">
+      <div class="chat-subbar">
+        <div>
+          <strong>Send as:</strong>
+          <select id="senderSelect"></select>
+          <button id="tierToggle" class="tier-pill tier-free" onclick="toggleSenderTier()" title="Click to toggle Free / Premium tier"></button>
+        </div>
+        <span style="color:#64748b;">POST /api/simulate/message</span>
+      </div>
+
+      <div id="chatMessages" class="messages"></div>
+
+      <div class="quick-chips">
+        <button class="chip" onclick="usePrompt('Paid ₹800 for dinner, split with Swati')">Paid ₹800 for dinner, split with Swati</button>
+        <button class="chip" onclick="usePrompt('Spent 1200rs cash on Uber with Rahul and Neha')">Spent 1200rs cash on Uber with Rahul and Neha</button>
+        <button class="chip" onclick="usePrompt('Paid 1000 for hotel split with Swati 60/40')">60/40 Custom Split (Premium)</button>
+        <button class="chip" onclick="usePrompt('I had the Biryani')">I had the Biryani</button>
+        <button class="chip" onclick="usePrompt('Swati and I shared the Paneer Tikka')">Shared Paneer Tikka</button>
+        <button class="chip" onclick="usePrompt('finalize receipt')">finalize receipt</button>
+        <button class="chip" onclick="usePrompt('@SplitBot balances')">@SplitBot balances</button>
+        <button class="chip" onclick="usePrompt('@SplitBot settle with Swati')">@SplitBot settle with Swati</button>
+      </div>
+
+      <form class="composer" onsubmit="sendMessage(event)">
+        <input type="file" id="receiptFile" accept="image/*" style="display:none" onchange="uploadReceipt(event)" />
+        <button type="button" class="btn-ocr" onclick="document.getElementById('receiptFile').click()" title="Upload receipt screenshot">📎 Receipt</button>
+        <input type="text" id="msgInput" placeholder="Message group (e.g. Paid ₹800 for dinner, split with Swati)..." autocomplete="off" />
+        <button type="submit" class="btn-send">Send</button>
+      </form>
+    </section>
+
+    <!-- Right: Live Polars Ledger -->
+    <section class="ledger-pane">
+      <div class="stats-row">
+        <div class="card">
+          <div class="stat-label">Total Spend</div>
+          <div id="statSpend" class="stat-val">₹0.00</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Transactions</div>
+          <div id="statTxns" class="stat-val">0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Engine</div>
+          <div class="stat-val" style="font-size:0.95rem; margin-top:8px;">Polars + spaCy + SQLite</div>
+        </div>
+      </div>
+
+      <div id="openReceiptCard" class="card receipt-box" style="display:none;">
+        <h3>
+          <span>🧾 Active Receipt Session (<span id="receiptMerchant"></span>)</span>
+          <button class="btn-export" onclick="usePromptAndSend('finalize receipt')">Finalize Split</button>
+        </h3>
+        <div id="receiptItemsList"></div>
+      </div>
+
+      <div class="card">
+        <h3>Net Balances (Polars Aggregation)</h3>
+        <div id="balancesList"></div>
+      </div>
+
+      <div class="card">
+        <h3>Simplified Settlement Plan</h3>
+        <div id="settlementsList"></div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>Transaction Ledger</span>
+          <div class="export-bar">
+            <button class="btn-export" onclick="downloadReport('pdf')">⬇ PDF</button>
+            <button class="btn-export" onclick="downloadReport('csv')">⬇ CSV / Sheets</button>
+          </div>
+        </h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th>Payer</th>
+              <th>Method</th>
+              <th>Rule</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody id="txnsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let groupsData = [];
+    let currentGroupId = null;
+    let currentMembers = [];
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function formatWaText(text) {
+      return escapeHtml(text)
+        .replace(/\*([^*]+)\*/g, "<strong>$1</strong>")
+        .replace(/`([^`]+)`/g, "<code>$1</code>");
+    }
+
+    function appendChatBubble(role, senderLabel, text, meta = "") {
+      const box = document.getElementById("chatMessages");
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.innerHTML = `<div class="sender">${escapeHtml(senderLabel)}</div><div>${formatWaText(text)}</div>${meta ? `<div class="meta">${escapeHtml(meta)}</div>` : ""}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function loadGroups() {
+      const res = await fetch("/api/groups");
+      groupsData = await res.json();
+      const gSel = document.getElementById("groupSelect");
+      gSel.innerHTML = "";
+      groupsData.forEach(g => {
+        const opt = document.createElement("option");
+        opt.value = g.group_id;
+        opt.textContent = g.group_name;
+        gSel.appendChild(opt);
+      });
+      if (!currentGroupId && groupsData.length) {
+        currentGroupId = groupsData[0].group_id;
+      }
+      gSel.value = currentGroupId;
+      gSel.onchange = () => {
+        currentGroupId = gSel.value;
+        document.getElementById("chatMessages").innerHTML = "";
+        refreshGroupState();
+      };
+      await refreshGroupState();
+      appendChatBubble("bot", "SplitBot", "👋 Ready! Log an expense in natural language, upload a receipt, or run `@SplitBot balances`.");
+    }
+
+    async function refreshGroupState() {
+      if (!currentGroupId) return;
+      const res = await fetch(`/api/groups/${currentGroupId}/ledger`);
+      const data = await res.json();
+      currentMembers = data.members || [];
+
+      const sSel = document.getElementById("senderSelect");
+      const prevSender = sSel.value;
+      sSel.innerHTML = "";
+      currentMembers.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m.phone_number;
+        opt.textContent = `${m.alias} (${m.tier.toUpperCase()})`;
+        sSel.appendChild(opt);
+      });
+      if (prevSender && currentMembers.some(m => m.phone_number === prevSender)) {
+        sSel.value = prevSender;
+      }
+      sSel.onchange = updateTierButton;
+      updateTierButton();
+
+      document.getElementById("statSpend").textContent = `₹${data.total_spend.toFixed(2)}`;
+      document.getElementById("statTxns").textContent = data.transaction_count;
+
+      // Balances
+      const balBox = document.getElementById("balancesList");
+      balBox.innerHTML = data.member_balances.map(b => {
+        const cls = b.net_balance > 0.01 ? "pos" : (b.net_balance < -0.01 ? "neg" : "zero");
+        const sign = b.net_balance > 0.01 ? "+" : "";
+        return `<div class="bal-item"><span>${escapeHtml(b.name)} <small style="color:#64748b">(paid ₹${b.total_paid.toFixed(2)})</small></span><span class="${cls}">${sign}₹${b.net_balance.toFixed(2)}</span></div>`;
+      }).join("") || "<div style='color:#64748b;font-size:0.84rem'>No activity yet.</div>";
+
+      // Settlements
+      const setBox = document.getElementById("settlementsList");
+      setBox.innerHTML = data.simplified_settlements.length
+        ? data.simplified_settlements.map(s => `<div class="settle-item"><span><strong>${escapeHtml(s.from_name)}</strong> → <strong>${escapeHtml(s.to_name)}</strong></span><span class="neg">₹${s.amount.toFixed(2)}</span></div>`).join("")
+        : "<div style='color:#15803d;font-size:0.84rem'>🎉 All balances settled!</div>";
+
+      // Open receipt session
+      const rCard = document.getElementById("openReceiptCard");
+      if (data.open_receipt) {
+        rCard.style.display = "block";
+        document.getElementById("receiptMerchant").textContent = data.open_receipt.merchant;
+        const phoneToName = Object.fromEntries(currentMembers.map(m => [m.phone_number, m.alias]));
+        document.getElementById("receiptItemsList").innerHTML = data.open_receipt.items.map(it => {
+          const claimers = it.claimed_by.map(p => phoneToName[p] || p).join(", ") || "Unclaimed";
+          return `<div class="bal-item"><span>#${it.line_index} ${escapeHtml(it.name)} (₹${it.total_price.toFixed(2)})</span><span style="color:#92400e;font-weight:600">${escapeHtml(claimers)}</span></div>`;
+        }).join("");
+      } else {
+        rCard.style.display = "none";
+      }
+
+      // Transactions
+      const tbody = document.getElementById("txnsBody");
+      tbody.innerHTML = data.transactions.map(t => `
+        <tr>
+          <td>${escapeHtml(t.description)}</td>
+          <td>${escapeHtml(t.payer_name)}</td>
+          <td><span class="pill-method">${escapeHtml(t.payment_method)}</span></td>
+          <td>${escapeHtml(t.split_rule)}</td>
+          <td><strong>₹${t.amount.toFixed(2)}</strong></td>
+        </tr>
+      `).join("") || "<tr><td colspan='5' style='color:#64748b'>No transactions yet.</td></tr>";
+    }
+
+    function updateTierButton() {
+      const phone = document.getElementById("senderSelect").value;
+      const member = currentMembers.find(m => m.phone_number === phone);
+      const btn = document.getElementById("tierToggle");
+      if (!member) return;
+      btn.textContent = member.tier === "premium" ? "★ PREMIUM" : "FREE TIER";
+      btn.className = `tier-pill ${member.tier === "premium" ? "tier-premium" : "tier-free"}`;
+    }
+
+    async function toggleSenderTier() {
+      const phone = document.getElementById("senderSelect").value;
+      const member = currentMembers.find(m => m.phone_number === phone);
+      if (!member) return;
+      const nextTier = member.tier === "premium" ? "free" : "premium";
+      await fetch(`/api/users/${encodeURIComponent(phone)}/tier`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tier: nextTier }),
+      });
+      await refreshGroupState();
+    }
+
+    function usePrompt(txt) {
+      const inp = document.getElementById("msgInput");
+      inp.value = txt;
+      inp.focus();
+    }
+
+    async function usePromptAndSend(txt) {
+      document.getElementById("msgInput").value = txt;
+      await sendMessage(new Event("submit"));
+    }
+
+    async function sendMessage(e) {
+      e.preventDefault();
+      const inp = document.getElementById("msgInput");
+      const text = inp.value.trim();
+      if (!text) return;
+      const senderPhone = document.getElementById("senderSelect").value;
+      const member = currentMembers.find(m => m.phone_number === senderPhone);
+      appendChatBubble("user", member ? member.alias : senderPhone, text);
+      inp.value = "";
+
+      const res = await fetch("/api/simulate/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          group_id: currentGroupId,
+          sender_number: senderPhone,
+          sender_name: member ? member.alias : null,
+          text,
+        }),
+      });
+      const data = await res.json();
+      appendChatBubble("bot", "SplitBot", data.reply_text, `intent: ${data.intent} (${Math.round(data.confidence * 100)}%)`);
+      await refreshGroupState();
+    }
+
+    async function uploadReceipt(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const senderPhone = document.getElementById("senderSelect").value;
+      const member = currentMembers.find(m => m.phone_number === senderPhone);
+      appendChatBubble("user", member ? member.alias : senderPhone, `📷 Uploaded receipt: ${file.name}`);
+
+      const form = new FormData();
+      form.append("group_id", currentGroupId);
+      form.append("sender_number", senderPhone);
+      form.append("file", file);
+
+      const res = await fetch("/api/simulate/receipt", { method: "POST", body: form });
+      const data = await res.json();
+      appendChatBubble("bot", "SplitBot", data.reply_text, `intent: ${data.intent}`);
+      e.target.value = "";
+      await refreshGroupState();
+    }
+
+    async function sendSampleReceipt(template) {
+      const senderPhone = document.getElementById("senderSelect").value;
+      const member = currentMembers.find(m => m.phone_number === senderPhone);
+      appendChatBubble("user", member ? member.alias : senderPhone, `🧾 Forwarded ${template.toUpperCase()} receipt screenshot`);
+
+      const res = await fetch(`/api/simulate/sample-receipt/${template}/send?group_id=${encodeURIComponent(currentGroupId)}&sender_number=${encodeURIComponent(senderPhone)}`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      appendChatBubble("bot", "SplitBot", data.reply_text, `intent: ${data.intent}`);
+      await refreshGroupState();
+    }
+
+    async function downloadReport(fmt) {
+      const senderPhone = document.getElementById("senderSelect").value;
+      const url = `/api/groups/${encodeURIComponent(currentGroupId)}/export/${fmt}?actor_phone=${encodeURIComponent(senderPhone)}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        const err = await res.json();
+        appendChatBubble("bot", "SplitBot", `🔒 ${err.detail}`);
+        return;
+      }
+      window.open(url, "_blank");
+    }
+
+    loadGroups();
+  </script>
+</body>
+</html>
